@@ -1,5 +1,5 @@
 # Unitree RL Gym — Agent Guide
-
+CONDA使用unitree-rl-PY38环境
 ## Tech Stack
 
 | Layer | Technology |
