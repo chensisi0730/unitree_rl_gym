@@ -41,11 +41,20 @@ The basic workflow for using reinforcement learning to achieve motion control is
 Run the following command to start training:
 
 ```bash
-python legged_gym/scripts/train.py --task=xxx
+# G1 12 DOF (legs only, default)
+python legged_gym/scripts/train.py --task=g1
+
+# G1 29 DOF (legs + waist + arms)
+python legged_gym/scripts/train.py --task=g1_29dof
+
+# Other robots
+python legged_gym/scripts/train.py --task=go2
+python legged_gym/scripts/train.py --task=h1
+python legged_gym/scripts/train.py --task=h1_2
 ```
 
 #### ⚙️ Parameter Description
-- `--task`: Required parameter; values can be (go2, g1, h1, h1_2).
+- `--task`: Required parameter; values can be (go2, g1, g1_29dof, h1, h1_2).
 - `--headless`: Defaults to starting with a graphical interface; set to true for headless mode (higher efficiency).
 - `--resume`: Resume training from a checkpoint in the logs.
 - `--experiment_name`: Name of the experiment to run/load.

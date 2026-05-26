@@ -31,13 +31,24 @@ unitree_rl_gym/
 
 ### 1. Train (Isaac Gym)
 ```bash
+# G1 12 DOF (legs only, default)
 python legged_gym/scripts/train.py --task=g1 --headless
-# task ∈ {go2, g1, h1, h1_2}
+
+# G1 29 DOF (legs + waist + arms)
+python legged_gym/scripts/train.py --task=g1_29dof --headless
+
+# Other robots
+python legged_gym/scripts/train.py --task=go2 --headless
+python legged_gym/scripts/train.py --task=h1 --headless
+python legged_gym/scripts/train.py --task=h1_2 --headless
+
+# task ∈ {go2, g1, g1_29dof, h1, h1_2}
 ```
 Key args: `--num_envs`, `--resume`, `--experiment_name`, `--max_iterations`, `--sim_device`, `--rl_device`.
 
 - Default: 4096 parallel envs, PPO with LSTM (G1/H1/H1_2) or MLP (Go2)
-- Observations: ang_vel(3) + gravity(3) + cmd(3) + dof_pos(12) + dof_vel(12) + actions(12) + phase sin/cos(2) = 47 (G1)
+- **G1 12 DOF** (legs only): Observations = 47 (ang_vel(3) + gravity(3) + cmd(3) + dof_pos(12) + dof_vel(12) + actions(12) + phase(2))
+- **G1 29 DOF** (legs + waist + arms): Observations = 98, Actions = 29, includes waist(3) + arm(14) joints
 - Rewards: velocity tracking, orientation, base_height, action_rate, alive, contact phase, foot swing, etc.
 - Domain randomization: friction, base mass, push perturbations
 - Terrain curriculum: smooth slope, rough slope, stairs, discrete
@@ -45,14 +56,22 @@ Key args: `--num_envs`, `--resume`, `--experiment_name`, `--max_iterations`, `--
 
 ### 2. Play (Isaac Gym Visualization)
 ```bash
+# G1 12 DOF
 python legged_gym/scripts/play.py --task=g1
+
+# G1 29 DOF
+python legged_gym/scripts/play.py --task=g1_29dof
 ```
 - Loads latest checkpoint from `logs/<experiment>/last_run/`
 - Exports Actor network as TorchScript JIT to `logs/<experiment>/exported/policies/policy_lstm_1.pt`
 
 ### 3. Sim2Sim (Mujoco)
 ```bash
+# G1 12 DOF
 python deploy/deploy_mujoco/deploy_mujoco.py g1.yaml
+
+# G1 29 DOF
+python deploy/deploy_mujoco/deploy_mujoco.py g1_29dof.yaml
 ```
 - Config: `deploy/deploy_mujoco/configs/{robot}.yaml`
 - Uses `torch.jit.load()` for policy inference, PD control at 50 Hz (10 decimation × 0.002 s = 0.02 s)

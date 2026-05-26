@@ -541,8 +541,11 @@ class PolicyExporterLSTM(torch.nn.Module):
 
 ```bash
 # ===== 训练 =====
-# 从头训练
+# G1 12自由度（仅腿部，默认）
 python legged_gym/scripts/train.py --task=g1 --headless
+
+# G1 29自由度（腿部+腰部+手臂）
+python legged_gym/scripts/train.py --task=g1_29dof --headless
 
 # 继续训练
 python legged_gym/scripts/train.py --task=g1 --resume
@@ -552,10 +555,18 @@ python legged_gym/scripts/train.py --task=g1 --headless --num_envs=4096 \
     --max_iterations=10000 --experiment_name=g1 --seed=42
 
 # ===== 可视化 =====
+# G1 12自由度
 python legged_gym/scripts/play.py --task=g1
 
+# G1 29自由度
+python legged_gym/scripts/play.py --task=g1_29dof
+
 # ===== Sim2Sim =====
+# G1 12自由度
 python deploy/deploy_mujoco/deploy_mujoco.py g1.yaml
+
+# G1 29自由度
+python deploy/deploy_mujoco/deploy_mujoco.py g1_29dof.yaml
 
 # ===== Sim2Real (Python) =====
 python deploy/deploy_real/deploy_real.py enp3s0 g1.yaml
