@@ -1,0 +1,124 @@
+# Unitree RL Gym — Agent Guide
+
+## Tech Stack
+
+| Layer | Technology |
+|-------|-----------|
+| Simulation (train) | NVIDIA Isaac Gym Preview 4 (PhysX, GPU pipeline) |
+| Simulation (deploy) | Mujoco 3.2.3 |
+| RL Algorithm | rsl_rl — PPO (ActorCritic / ActorCriticRecurrent w/ LSTM) |
+| Deep Learning | PyTorch (TorchScript for export) |
+| Hardware Comms | unitree_sdk2py — DDS protocol |
+| Robots | Go2 (quadruped), G1/H1/H1_2 (humanoid) |
+
+## Project Structure
+
+```
+unitree_rl_gym/
+├── legged_gym/
+│   ├── envs/base/          # Base framework (LeggedRobot, BaseTask, config classes)
+│   ├── envs/{go2,g1,h1,h1_2}/  # Robot-specific configs & envs
+│   ├── scripts/{train,play}.py  # Entrypoints
+│   └── utils/              # TaskRegistry, helpers, export
+├── deploy/
+│   ├── deploy_mujoco/      # Sim2Sim (Mujoco deployment)
+│   ├── deploy_real/        # Sim2Real (Python + C++ deployment)
+│   └── pre_train/          # Pretrained policy .pt files
+└── resources/robots/       # URDF / Mesh files
+```
+
+## Pipeline: Train → Play → Sim2Sim → Sim2Real
+
+### 1. Train (Isaac Gym)
+```bash
+python legged_gym/scripts/train.py --task=g1 --headless
+# task ∈ {go2, g1, h1, h1_2}
+```
+Key args: `--num_envs`, `--resume`, `--experiment_name`, `--max_iterations`, `--sim_device`, `--rl_device`.
+
+- Default: 4096 parallel envs, PPO with LSTM (G1/H1/H1_2) or MLP (Go2)
+- Observations: ang_vel(3) + gravity(3) + cmd(3) + dof_pos(12) + dof_vel(12) + actions(12) + phase sin/cos(2) = 47 (G1)
+- Rewards: velocity tracking, orientation, base_height, action_rate, alive, contact phase, foot swing, etc.
+- Domain randomization: friction, base mass, push perturbations
+- Terrain curriculum: smooth slope, rough slope, stairs, discrete
+- Output: `logs/<experiment>/<date>_<run>/model_<iter>.pt`
+
+### 2. Play (Isaac Gym Visualization)
+```bash
+python legged_gym/scripts/play.py --task=g1
+```
+- Loads latest checkpoint from `logs/<experiment>/last_run/`
+- Exports Actor network as TorchScript JIT to `logs/<experiment>/exported/policies/policy_lstm_1.pt`
+
+### 3. Sim2Sim (Mujoco)
+```bash
+python deploy/deploy_mujoco/deploy_mujoco.py g1.yaml
+```
+- Config: `deploy/deploy_mujoco/configs/{robot}.yaml`
+- Uses `torch.jit.load()` for policy inference, PD control at 50 Hz (10 decimation × 0.002 s = 0.02 s)
+- Phase clock: period=0.8s, offset=0.5 for gait
+
+### 4. Sim2Real (Physical Robot)
+```bash
+python deploy/deploy_real/deploy_real.py {net_interface} {config_name}
+```
+- Config: `deploy/deploy_real/configs/{robot}.yaml`
+- Communication via DDS (unitree_sdk2py): `rt/lowcmd` (publish) / `rt/lowstate` (subscribe)
+- State machine: zero torque → move to default pos → wait for A button → control loop
+- Remote controller: left stick = x/y velocity, right stick x = yaw
+- C++ deployment available at `deploy/deploy_real/cpp_g1/` using LibTorch
+
+## World Model / VLA / Imitation Learning
+
+This repository **does NOT implement** world models, VLA (Vision-Language-Action), or imitation learning (behavior cloning / GAIL). It is a pure **model-free RL** framework using PPO with privileged observation (asymmetric actor-critic) and domain randomization.
+
+- The "world model" here is Isaac Gym's physics simulation (PhysX engine) — not a learned latent dynamics model.
+- No vision inputs (no cameras, no image observations). Observations are entirely proprioceptive: IMU, joint encoders, commands, gait phase.
+- No language conditioning. Commands are velocity vectors (vx, vy, omega_yaw) from a random curriculum or remote joystick.
+- Policy architecture: MLP/LSTM actor takes noise-free observations; critic takes privileged observations (e.g., base linear velocity which is not available to the real robot).
+
+## Data Collection
+
+No separate data collection pipeline exists. Training data is generated **on the fly** by:
+1. Isaac Gym simulates N=4096 parallel environments
+2. Policy rollout collects `num_steps_per_env=24` steps per iteration
+3. PPO updates use these on-policy rollouts
+4. No offline dataset or replay buffer — learning is entirely on-policy
+
+## Key Implementation Details
+
+- **Control**: PD controller in position mode (`control_type='P'`). Action → scaled target joint offset → torque via `kp*(target - pos) - kd*vel`
+- **Gait phase**: Sine/cosine of `(t % period)/period` as observation input (G1/H1: period=0.8s, offset=0.5)
+- **Asymmetric actor-critic**: Actor gets 47-dim obs (no lin_vel), critic gets 50-dim (includes lin_vel)
+- **Model export**: `PolicyExporterLSTM` wraps LSTM hidden/cell state as module buffers for TorchScript
+- **Reward shaping**: G1 uses contact-phase reward (stance foot should contact ground when phase<0.55), swing height penalty (target 0.08m), alive bonus
+- **No Go2 env override**: Go2 uses base `LeggedRobot` directly (no custom env class)
+
+## Architecture Quirks & Gotchas
+
+- **Isaac Gym Preview 4 required** — not compatible with Isaac Sim or later Isaac Gym versions
+- **`rsl_rl` is a separate dependency** installed from GitHub (`pip install rsl-rl` or cloned from leggedrobotics/rsl_rl)
+- **Observation order matters**: deploy scripts construct obs arrays with hardcoded indices matching training. Changing observation space in training requires updating all deploy configs
+- **Deploy config scale factors** (`ang_vel_scale`, `dof_pos_scale`, etc.) must match training normalization
+- **Phase clock reset**: Real robot deployment doesn't reset phase on episode boundaries (continuous deployment)
+- **H1 IMU transform**: H1/H1_2 IMU is on torso, transformed to pelvis frame in `rotation_helper.transform_imu_data()`
+- **`setup.py` pins numpy==1.20** (Isaac Gym requirement)
+
+## Commands Quick Reference
+
+```bash
+# Train (headless for speed)
+python legged_gym/scripts/train.py --task=g1 --headless
+
+# Resume training
+python legged_gym/scripts/train.py --task=g1 --resume
+
+# Visualize
+python legged_gym/scripts/play.py --task=g1
+
+# Mujoco deploy
+python deploy/deploy_mujoco/deploy_mujoco.py g1.yaml
+
+# Real robot deploy
+python deploy/deploy_real/deploy_real.py enp3s0 g1.yaml
+```
