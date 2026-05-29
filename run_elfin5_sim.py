@@ -75,7 +75,7 @@ class Elfin5Env:
         sim_params.physx.max_depenetration_velocity = 1.0
         sim_params.physx.default_buffer_size_multiplier = 5.0
         
-        # 创建仿真
+        # 创建仿真环境
         self.sim = self.gym.create_sim(0, 0, gymapi.SIM_PHYSX, sim_params)
         
         if self.sim is None:

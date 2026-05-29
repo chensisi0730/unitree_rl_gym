@@ -341,3 +341,8 @@ elfin_model-main/urdf/ROS2/ethercat/elfin5.urdf.xacro
 elfin_model-main/urdf/ROS2/ethercat/elfin10_l.urdf.xacro
 elfin_model-main/urdf/ROS2/ethercat/elfin10.urdf.xacro
 elfin_model-main/urdf/ROS2/ethercat/elfin15.urdf.xacro
+tmp/test_elfin5_reset.py
+tmp/test_ig_example.py
+tmp/test_ig_gpu.py
+tmp/test_ig_official.py
+tmp/test_minimal_isaac.py
