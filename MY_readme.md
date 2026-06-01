@@ -59,9 +59,10 @@
 ### **3.2 执行训练**
 
 运行以下命令开始训练：
+这个版本我是用来测试本地模型的
 
 ```bash
-python legged_gym/scripts/train.py --task=g1 --headless
+conda run -n unitree-rl-PY38 python legged_gym/scripts/train.py --task=g1 --headless
 ```
 
 * `--task`: 指定机器人任务（如 `g1`, `go2`）。
@@ -145,6 +146,7 @@ python deploy/deploy_mujoco/deploy_mujoco.py --task=g1
 
 1. **模型导出**: 训练脚本会自动保存 `.pt` 文件（通常在 `logs/` 目录下）。
 2. **Python 部署**:
+
    * 修改 [deploy_real.py](file:///media/css/软件/chensisi/robot/unitree_rl_gym-main/deploy/deploy_real/deploy_real.py) 中的模型路径。
    * 确保机器人的网络接口已连接，运行：
 
@@ -152,6 +154,7 @@ python deploy/deploy_mujoco/deploy_mujoco.py --task=g1
    python deploy/deploy_real/deploy_real.py --task=g1
    ```
 3. **C++ 部署 (针对 G1)**:
+
    * 对于高性能需求，可以使用 [cpp_g1](file:///media/css/软件/chensisi/robot/unitree_rl_gym-main/deploy/deploy_real/cpp_g1) 目录下的代码进行编译部署。
 
 ---
@@ -176,9 +179,66 @@ python deploy/deploy_mujoco/deploy_mujoco.py --task=g1
 
 ---
 
-## **6. 快速开始清单**
+## **6. 单元测试**
+
+每次修改代码后，运行测试套件验证 G1 训练和推理功能正常。
+
+### **6.1 测试内容**
+
+| # | 测试名 | 验证内容 |
+|---|--------|---------|
+| 1 | 环境创建 | env 初始化、obs/action/priv_obs 维度正确 |
+| 2 | 环境重置 | `reset()` 返回正确形状的观察值 |
+| 3 | 零动作步进 | `step(zero)` 无 NaN、shape 正确 |
+| 4 | 多步步进 | 连续 50 步零动作不崩溃 |
+| 5 | 随机动作 | 20 步随机动作无 NaN |
+| 6 | 算法创建 | PPO + ActorCriticRecurrent (LSTM) 正确创建 |
+| 7 | 短训练 | 3 个迭代训练完成 |
+| 8 | 策略导出 | TorchScript JIT 导出并验证 .pt 文件 |
+| 9 | 推理 | 加载训练后策略执行 30 步推理 |
+
+### **6.2 运行测试**
+
+```bash
+# 方式一：运行脚本（推荐）
+bash tests/run_tests.sh
+
+# 方式二：直接运行
+conda run -n unitree-rl-PY38 python tests/test_g1.py
+```
+
+测试使用 `sim_device=cpu` 运行，每个测试在独立子进程中执行，避免 Isaac Gym 资源泄漏。全部通过输出示例：
+
+```
+============================================================
+  G1 单元测试集 (9 项)
+============================================================
+  ...
+  结果: 9/9 通过, 0 失败
+============================================================
+```
+
+### **6.3 测试文件结构**
+
+```
+tests/
+├── __init__.py
+├── test_g1.py         # 9 项独立测试
+└── run_tests.sh       # 便捷运行脚本
+```
+
+### **6.4 常见问题**
+
+- **CUDA out of memory**: 确保其他占用 GPU 的程序已关闭，或设置 `rl_device='cpu'`
+- **子进程超时**: 增加 `timeout` 参数（默认 180s）
+- **训练迭代失败**: 检查 `logs/g1/` 目录是否有足够的磁盘空间
+
+---
+
+## **7. 快速开始清单**
 
 1. [ ]  **安装环境**: 按照 [doc/setup_zh.md](file:///media/css/软件/chensisi/robot/unitree_rl_gym-main/doc/setup_zh.md) 完成 Isaac Gym 和依赖安装。
 2. [ ]  **运行训练**: 尝试 `python legged_gym/scripts/train.py --task=go2`。
 3. [ ]  **模型转换**: 使用脚本将训练好的 `model_*.pt` 转换为部署用的 `policy.pt`。
-4. [ ]  **实机测试**: 先从 `Go2` 的站立/行走开始，再过渡到 `G1` 的复杂动作。
+4. [ ]  **运行测试**: `bash tests/run_tests.sh` 验证代码修改正确性。
+5. [ ]  **实机测试**: 先从 `Go2` 的站立/行走开始，再过渡到 `G1` 的复杂动作。
