@@ -43,10 +43,10 @@ Run the following command to start training:
 
 ```bash
 # G1 12 DOF (legs only, default)
-python legged_gym/scripts/train.py --task=g1
+conda run -n unitree-rl-PY38 python legged_gym/scripts/train.py --task=g1 --num_envs 4
 
 # G1 29 DOF (legs + waist + arms)
-python legged_gym/scripts/train.py --task=g1_29dof
+conda run -n unitree-rl-PY38  python legged_gym/scripts/train.py --task=g1_29dof --num_envs 4
 
 # Other robots
 python legged_gym/scripts/train.py --task=go2
@@ -78,7 +78,7 @@ python legged_gym/scripts/train.py --task=h1_2
 To visualize the training results in Gym, run the following command:
 
 ```bash
-conda run -n unitree-rl-PY38 python legged_gym/scripts/play.py --task=xxx
+conda run -n unitree-rl-PY38 python legged_gym/scripts/play.py --task=g1
 ```
 
 **Description**:

@@ -235,7 +235,41 @@ tests/
 
 ---
 
-## **7. 快速开始清单**
+## **7. 外部库修改记录**
+
+训练过程中对第三方库做了以下修复，重新安装后需重新应用。
+
+### **7.1 rsl_rl (强化学习算法库)**
+
+**路径**: `/media/css/software/chensisi/robot/unitree_robot/rsl_rl/rsl_rl/`
+
+| 文件 | 修改 | 原因 |
+|------|------|------|
+| `utils/utils.py:64` | `tensor.shape[0]` → `padded_trajectories.shape[0]` | 变长轨迹下 mask 长度与 padded 数据长度不一致，导致 `unpad_trajectories` 中 `.view()` reshape 崩溃 |
+| `utils/utils.py:67-71` | `unpad_trajectories` 返回 `trajectories * masks.unsqueeze(-1)`（零化无效位置） | 原始代码 `.view()` 假设所有轨迹等长，变长时 shape 不匹配；直接返回 LSTM 输出并 mask 掉无效位置 |
+| `storage/rollout_storage.py` | 添加 `padded_actions/mu/sigma/returns/advantages/values/log_prob_trajectories`，所有 batch 索引统一用 `first_traj:last_traj` | 原代码对 `obs` 用轨迹切分（产生更多轨迹）、对 `actions/mu/sigma` 等用环境切分，形状不匹配导致 `ValueError: broadcastable` |
+
+**修复后的训练命令**（所有 LSTM 任务均受益，包括 g1, g1_29dof）：
+
+```bash
+# 默认 4096 环境 + GPU pipeline（推荐）
+conda run -n unitree-rl-PY38 python legged_gym/scripts/train.py --task=g1 --headless
+conda run -n unitree-rl-PY38 python legged_gym/scripts/train.py --task=g1_29dof --headless
+
+# CPU pipeline（CUDA 不兼容时备用）
+conda run -n unitree-rl-PY38 python legged_gym/scripts/train.py --task=g1 --headless --sim_device=cpu
+```
+
+**重新安装后重做修改**:
+```bash
+cd /media/css/software/chensisi/robot/unitree_robot/rsl_rl
+pip install -e . --force-reinstall --no-deps
+# 然后重新应用上述两处修改
+```
+
+---
+
+## **8. 快速开始清单**
 
 1. [ ]  **安装环境**: 按照 [doc/setup_zh.md](file:///media/css/软件/chensisi/robot/unitree_rl_gym-main/doc/setup_zh.md) 完成 Isaac Gym 和依赖安装。
 2. [ ]  **运行训练**: 尝试 `python legged_gym/scripts/train.py --task=go2`。

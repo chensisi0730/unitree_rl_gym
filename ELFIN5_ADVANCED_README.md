@@ -77,7 +77,7 @@ cd /home/css/work/robot/unitree_rl_gym
 python legged_gym/scripts/train.py --task=elfin5 --headless
 
 # 自定义环境数
-python legged_gym/scripts/train.py --task=elfin5 --headless --num_envs=1024
+python legged_gym/scripts/train.py --task=elfin5 --headless --num_envs=4
 
 # 恢复训练
 python legged_gym/scripts/train.py --task=elfin5 --headless --resume
