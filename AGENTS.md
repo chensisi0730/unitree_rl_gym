@@ -28,19 +28,19 @@ unitree_rl_gym/
 ```
 
 ## Pipeline: Train → Play → Sim2Sim → Sim2Real
-
+use conda  : unitree-rl-PY38 
 ### 1. Train (Isaac Gym)
 ```bash
 # G1 12 DOF (legs only, default)
-python legged_gym/scripts/train.py --task=g1 --headless
+conda run -n unitree-rl-PY38  python legged_gym/scripts/train.py --task=g1 --headless
 
 # G1 29 DOF (legs + waist + arms)
-python legged_gym/scripts/train.py --task=g1_29dof --headless
+conda run -n unitree-rl-PY38  python legged_gym/scripts/train.py --task=g1_29dof --headless
 
 # Other robots
-python legged_gym/scripts/train.py --task=go2 --headless
-python legged_gym/scripts/train.py --task=h1 --headless
-python legged_gym/scripts/train.py --task=h1_2 --headless
+conda run -n unitree-rl-PY38  python legged_gym/scripts/train.py --task=go2 --headless
+conda run -n unitree-rl-PY38  python legged_gym/scripts/train.py --task=h1 --headless
+conda run -n unitree-rl-PY38  python legged_gym/scripts/train.py --task=h1_2 --headless
 
 # task ∈ {go2, g1, g1_29dof, h1, h1_2}
 ```
@@ -141,3 +141,13 @@ python deploy/deploy_mujoco/deploy_mujoco.py g1.yaml
 # Real robot deploy
 python deploy/deploy_real/deploy_real.py enp3s0 g1.yaml
 ```
+
+## rsl_rl 外部库修改
+
+rsl_rl (`/media/css/software/chensisi/robot/unitree_robot/rsl_rl/`) 有两个 bug 修复：
+
+1. **`utils/utils.py`**: `split_and_pad_trajectories` 的 mask 长度改为 `padded_trajectories.shape[0]`（原为 `tensor.shape[0]`）；`unpad_trajectories` 返回 `trajectories * masks.unsqueeze(-1)` 零化无效位置
+
+2. **`storage/rollout_storage.py`**: `reccurent_mini_batch_generator` 中新增 padded_actions/mu/sigma/returns/advantages/values/log_prob_trajectories，所有 batch 索引从 `start:stop` 改为 `first_traj:last_traj`，与 obs 的轨迹切分对齐
+
+重新安装 rsl_rl 后需重新应用这两处修改。

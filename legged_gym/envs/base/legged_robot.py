@@ -299,9 +299,11 @@ class LeggedRobot(BaseTask):
             rew = self.reward_functions[i]() * self.reward_scales[name]
             self.rew_buf += rew
             self.episode_sums[name] += rew
+
         # 如果只允许正奖励，裁剪负值
         if self.cfg.rewards.only_positive_rewards:
             self.rew_buf[:] = torch.clip(self.rew_buf[:], min=0.)
+
         # 添加终止奖励（在裁剪后）
         if "termination" in self.reward_scales:
             rew = self._reward_termination() * self.reward_scales["termination"]

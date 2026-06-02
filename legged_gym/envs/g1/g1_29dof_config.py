@@ -66,6 +66,9 @@ class G1_29dofRoughCfg( G1RoughCfg ):
             'wrist': 1,
         }
 
+    class rewards( G1RoughCfg.rewards ):
+        only_positive_rewards = False
+
 class G1_29dofRoughCfgPPO( G1RoughCfgPPO ):
     class runner( G1RoughCfgPPO.runner ):
         run_name = ''
